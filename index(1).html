@@ -1,0 +1,642 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#090b20">
+<title>Mi luciérnaga ✨</title>
+
+<style>
+*{box-sizing:border-box}
+html,body{
+ margin:0;width:100%;height:100%;overflow:hidden;
+ background:#080a19;color:white;font-family:Georgia,serif;
+}
+#stage{
+ position:fixed;inset:0;display:flex;
+ align-items:center;justify-content:center;
+ background:#080a19;
+}
+canvas{
+ display:block;
+ width:min(100vw,177.78dvh);
+ height:auto;
+ aspect-ratio:16/9;
+ max-width:100vw;
+ max-height:100dvh;
+ background:#10132c;
+}
+button{
+ color:#ffe7b2;background:#261d3d;
+ border:1px solid #e8bd78;border-radius:13px;
+ padding:13px 18px;font-size:16px;
+ cursor:pointer;touch-action:manipulation;
+}
+button:active{transform:scale(.96)}
+.screen{
+ position:fixed;inset:0;z-index:10;
+ display:flex;align-items:center;justify-content:center;
+ padding:16px;background:#08091bef;
+}
+.hidden{display:none!important}
+.panel{
+ width:min(650px,96vw);max-height:88dvh;overflow-y:auto;
+ padding:25px 20px;border:1px solid #d9ad68;
+ border-radius:22px;
+ background:linear-gradient(145deg,#211831,#10152b);
+ box-shadow:0 0 40px #c58cb544;text-align:center;
+}
+h1{color:#ffe1a1;font-size:clamp(26px,6vw,42px)}
+p{line-height:1.65}
+.small{font-size:13px;color:#c8bddb}
+#hud{
+ position:fixed;z-index:4;top:8px;left:8px;right:8px;
+ display:flex;justify-content:space-between;align-items:center;
+ gap:5px;pointer-events:none;
+}
+#hud>*{pointer-events:auto}
+.huditem{
+ color:#ffe5ad;background:#11152cdd;
+ border:1px solid #cda86d;border-radius:9px;
+ padding:7px 9px;font-size:12px;
+}
+#hud button{padding:7px 9px;font-size:12px}
+#controls{
+ position:fixed;z-index:5;bottom:12px;left:0;right:0;
+ padding:0 14px;display:flex;justify-content:space-between;
+ pointer-events:none;
+}
+.controlgroup{display:flex;gap:12px}
+.control{
+ pointer-events:auto;width:68px;height:65px;
+ padding:0;border-radius:18px;font-size:27px;
+ background:#292044dd;touch-action:none;user-select:none;
+}
+#letterPanel{background:#090916f5}
+#letterPanel .panel{text-align:left;background:#f1dfbd;color:#493326}
+#letterPanel h1,#letterPanel .subtitle{
+ text-align:center;color:#69452d
+}
+.letter{
+ white-space:pre-wrap;overflow-wrap:anywhere;
+ font-family:Georgia,serif;font-size:16px;
+ line-height:1.85;color:#493326;
+ background:#f8e9ca;border:8px double #b58b54;
+ padding:20px;border-radius:5px;
+}
+#errorBox{
+ display:none;position:fixed;z-index:100;
+ top:10px;left:10px;right:10px;
+ background:#651e32;color:white;
+ border:2px solid #ffb6c1;border-radius:12px;
+ padding:14px;font:14px Arial,sans-serif;
+ overflow-wrap:anywhere;
+}
+@media(max-height:500px){
+ .panel{max-height:82dvh;padding:12px}
+ #controls{bottom:5px}
+ .control{height:48px;width:55px}
+}
+</style>
+</head>
+
+<body>
+<div id="stage">
+ <canvas id="game" width="960" height="540"></canvas>
+</div>
+
+<div id="errorBox"></div>
+
+<div id="hud" class="hidden">
+ <span class="huditem" id="levelText">Nivel 1</span>
+ <span class="huditem" id="coinText">✦ 0</span>
+ <button id="mapButton">MAPA</button>
+ <button id="musicButton">♫ OFF</button>
+ <button id="pauseButton">Ⅱ</button>
+</div>
+
+<div id="controls" class="hidden">
+ <div class="controlgroup">
+  <button class="control" id="left">◀</button>
+  <button class="control" id="right">▶</button>
+ </div>
+ <div class="controlgroup">
+  <button class="control" id="jump">⬆</button>
+ </div>
+</div>
+
+<div class="screen" id="intro">
+ <div class="panel">
+  <h1>✨ Mi luciérnaga ✨</h1>
+  <p>Una pequeña aventura creada por José para Luz.</p>
+  <p>Recorre cinco mundos, reúne recuerdos y descubre una sorpresa que te espera al final.</p>
+  <p class="small">Usa las flechas para moverte y el botón de salto para superar los obstáculos.</p>
+  <button id="start">COMENZAR AVENTURA</button>
+ </div>
+</div>
+
+<div class="screen hidden" id="mapPanel">
+ <div class="panel">
+  <h1>Mapa de recuerdos</h1>
+  <p id="mapDescription"></p>
+  <button id="closeMap">CONTINUAR</button>
+ </div>
+</div>
+
+<div class="screen hidden" id="pausePanel">
+ <div class="panel">
+  <h1>Aventura pausada</h1>
+  <p>Tómate tu tiempo.</p>
+  <button id="resume">CONTINUAR</button>
+ </div>
+</div>
+
+<div class="screen hidden" id="letterPanel">
+ <div class="panel">
+  <h1>💌 Una carta para mi luz</h1>
+  <p class="subtitle">De José, para Luz.</p>
+  <div class="letter" id="letterText"></div>
+  <p class="subtitle">✨ Cada luciérnaga guarda un pequeño recuerdo. ✨</p>
+  <div style="text-align:center">
+   <button id="proposalButton">CONTINUAR</button>
+  </div>
+ </div>
+</div>
+
+<div class="screen hidden" id="proposal">
+ <div class="panel">
+  <h1>Mi luz... 💛</h1>
+  <p>Después de esta pequeña aventura, hay algo que quiero preguntarte:</p>
+  <h2 style="color:#ffe1a1">LUZ, ¿QUIERES SER MI NOVIA?</h2>
+  <p>La respuesta es tuya. Quiero que puedas elegirla con tranquilidad.</p>
+  <button id="yes">SÍ, QUIERO 💗</button>
+  <button id="think">QUIERO PENSARLO</button>
+  <p id="answerMessage" class="small"></p>
+ </div>
+</div>
+
+<div class="screen hidden" id="ending">
+ <div class="panel">
+  <h1>✨ Mi luciérnaga ✨</h1>
+  <p id="endingMessage"></p>
+  <p>Con cariño, José.</p>
+  <button id="restart">VOLVER A VIVIR LA AVENTURA</button>
+ </div>
+</div>
+
+<script>
+"use strict";
+
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const W=960,H=540;
+const $=id=>document.getElementById(id);
+
+function showError(message){
+ const box=$("errorBox");
+ box.style.display="block";
+ box.textContent="Problema detectado: "+message;
+}
+
+window.addEventListener("error",e=>{
+ showError(e.message||"Error de JavaScript");
+});
+window.addEventListener("unhandledrejection",e=>{
+ showError(String(e.reason));
+});
+
+const letter=`mi luz, recuerdo cómo si hubiera sido ayer qué empezamos a darnos cuenta de lo qué sentíamos entre nosotros, de qué no era una simple amistad de la cuál me enteré un poco tarde de ése sentimiento, te dije qué era mejor conocernos primero, pero una vez un jefe me dijo, yo con sólo analizarlo una semana puedo ver si va mejorar o se queda estancado, en nuestro caso eh visto qué, a diferencia del principio, ya desconfías un poco menos de mí, te abres un poco más, aún falta, pero no es tú culpa, simplemente probablemente hay miedos en ti qué deseo comprender y amarlos junto a mi ser, creo qué llevamos cómo poco más de 15 días desde qué empezé a ser yo mismo contigo y demostrarte qué no todos los hombres qué vas a tener van a fallarte, de qué puedes ser suficiente y amada por un sólo hombre sin qué te conviertas en lo qué más odias, contigo me di cuenta de qué aún tengo mucho qué aprender pero qué no quiero leer otro libro si no terminar el qué empezé y atesorarlo para siempre, te amo de verdad mi luz, la distancia no hace qué deje de amarte o tenga inseguridades sobre tí, por qué conocí la calidad de mujer qué eres, aunque no te diste cuenta estuve analizandote un buen tiempo, creía cosas qué no son, y te ayudo a qué no cometas errores qué ya cometí o qué pasan por mi mente sin ánimo de dudar de tú capacidad para ser leal a una persona, no siento qué seas una mujer más, qué sólo miente engaña engatusa y se va, puedo ver qué eres más qué éso y si aún no lo has descubierto permíteme descubrirlo a tú lado, hace poco vi un tik tok sobre un tema de videojuegos, y cómo no puedo enviarte nada, elegí una sorpresa virtual pero creativa, y una propuesta qué ningún otro hizo ni hará jamás por qué no se tomarán el tiempo qué hago yo para hacerte un poco más feliz en tú vida, mi vida no a sido fácil, pero tampoco a sido tan difícil cómo la de otras personas, tal vez por éso evito quejarme demasiado sabiendo qué ellos sufrieron mucho más, mi capacidad para expresarme mediante palabras la adquirí después de ser constantemente humillado por ser callado hablar poco y dejarme de todo mundo, soy la demostración de qué se puede hacer cambios radicales, diría qué la vida me obligó, pero para qué me obligara también tengo qué actuar yo, creo qué ya sabes la mayoría sobre mí, tengo problemas de ira, obsesión por el dinero, ansiedad, sobre pensamiento, tampoco estoy bien de la cabeza, tengo muchos problemas familiares, era introvertido pero ahora soy entre extrovertido y introvertido es cómo una mezcla perfecta necesaria para no hablar o actuar más de la cuenta de lo qué debería ser prudente, aveces puedo ser inmaduro pero no creo serlo, si no maduro la vida me va quedar grande, pero tampoco puedo ser siempre amargado y joder todo el ambiente a mi alrededor, siempre te advierto sobre mis cuestiones, tendrás qué pasar por muchas dificultades si quieres estár conmigo, y ninguna será fácil, siempre tendrás qué dar lo mejor de tí y probablemente hasta buscar una madurez más allá de tú edad, la verdad no recomiendo qué sigas ése camino, por qué tomar una puerta difícil cuándo hay una fácil, pero es tú vida, vos decides si te gusta sufrir, ahora mismo, puedes elegir irte, y también sabes qué en unos meses va ser cómo si no hubiera pasado nada, seré un recuerdo pasajero y experiencias a futuro, pero si eliges quedarte, trataré siempre de dar lo mejor de mí y entenderte todo lo qué pueda bloqueando la mayoría de mis pensamientos y demostrandote todos los días sin importar las circunstancias qué te seguiré amando, todo será tú decisión, te dejo la responsabilidad de lo qué harás con tú vida por qué soy irresponsable jajajaja, att: José tú patrón de patrones`;
+
+$("letterText").textContent=letter;
+
+const levels=[
+ {name:"Bosque de los comienzos",length:1900,
+  platforms:[[0,440,450],[520,390,170],[760,330,170],[1020,400,180],[1280,350,180],[1580,440,320]],
+  coins:[[180,395],[570,345],[820,285],[1090,355],[1370,305],[1650,395]],
+  hazards:[[680,425],[1160,425]]},
+ {name:"Valle de estrellas",length:2200,
+  platforms:[[0,440,350],[420,380,180],[690,320,180],[980,390,180],[1270,330,180],[1580,380,180],[1900,440,300]],
+  coins:[[130,395],[470,335],[740,275],[1030,345],[1320,285],[1640,335],[1980,395]],
+  hazards:[[590,425],[900,425],[1500,425]]},
+ {name:"Montañas de sueños",length:2450,
+  platforms:[[0,440,300],[360,360,160],[610,300,160],[880,370,170],[1150,290,170],[1440,350,180],[1730,300,170],[2050,440,400]],
+  coins:[[100,395],[410,315],[660,255],[930,325],[1200,245],[1490,305],[1780,255],[2180,395]],
+  hazards:[[520,425],[1040,425],[1600,425]]},
+ {name:"Lago de los recuerdos",length:2600,
+  platforms:[[0,440,400],[470,370,170],[730,310,170],[1010,380,170],[1290,310,170],[1580,370,170],[1860,300,170],[2200,440,400]],
+  coins:[[180,395],[510,325],[770,265],[1050,335],[1330,265],[1620,325],[1900,255],[2310,395]],
+  hazards:[[640,425],[920,425],[1500,425],[2100,425]]},
+ {name:"El jardín de Luz",length:2100,
+  platforms:[[0,440,500],[550,390,200],[850,350,200],[1150,390,200],[1450,440,650]],
+  coins:[[160,395],[650,345],[950,305],[1250,345],[1580,395]],
+  hazards:[]}
+];
+
+let state="intro";
+let level=0,coins=0,unlocked=1;
+let camera=0,frame=0,paused=false;
+let secretFound=false;
+let keys={left:false,right:false,jump:false};
+let audio=null,musicOn=false,musicTimer=null;
+let player={x:50,y:350,vx:0,vy:0,w:30,h:42,ground:false};
+
+function setHUD(on){
+ $("hud").classList.toggle("hidden",!on);
+ $("controls").classList.toggle("hidden",!on);
+}
+function hideScreens(){
+ document.querySelectorAll(".screen").forEach(e=>e.classList.add("hidden"));
+}
+function show(id){
+ hideScreens();
+ $(id).classList.remove("hidden");
+}
+function prepareLevel(n){
+ level=n;
+ camera=0;
+ secretFound=false;
+ player={x:50,y:350,vx:0,vy:0,w:30,h:42,ground:false};
+ state="playing";
+ paused=false;
+ $("levelText").textContent="Nivel "+(n+1)+" · "+levels[n].name;
+ $("coinText").textContent="✦ "+coins;
+ hideScreens();
+ setHUD(true);
+}
+function startGame(){
+ try{
+  coins=0;
+  unlocked=1;
+  levels.forEach(l=>l.coins.forEach(c=>c.got=false));
+  hideScreens();
+  prepareLevel(0);
+  startMusic();
+ }catch(e){
+  showError(e.message);
+ }
+}
+$("start").addEventListener("click",startGame);
+
+function startMusic(){
+ try{
+  if(musicOn){
+   if(audio&&audio.state==="suspended")audio.resume();
+   return;
+  }
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return;
+  audio=new AC();
+  if(audio.state==="suspended")audio.resume();
+  musicOn=true;
+  $("musicButton").textContent="♫ ON";
+  const notes=[261.63,329.63,392,329.63,293.66,349.23,440,349.23];
+  let i=0;
+  musicTimer=setInterval(()=>{
+   if(!audio||!musicOn)return;
+   const osc=audio.createOscillator();
+   const gain=audio.createGain();
+   osc.type="sine";
+   osc.frequency.value=notes[i++%notes.length];
+   gain.gain.setValueAtTime(.0001,audio.currentTime);
+   gain.gain.exponentialRampToValueAtTime(.035,audio.currentTime+.08);
+   gain.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+.65);
+   osc.connect(gain);
+   gain.connect(audio.destination);
+   osc.start();
+   osc.stop(audio.currentTime+.7);
+  },650);
+ }catch(e){
+  console.log("Audio no disponible",e);
+ }
+}
+function toggleMusic(){
+ if(!musicOn){
+  startMusic();
+  return;
+ }
+ musicOn=false;
+ clearInterval(musicTimer);
+ $("musicButton").textContent="♫ OFF";
+}
+$("musicButton").onclick=toggleMusic;
+
+$("pauseButton").onclick=()=>{
+ if(state!=="playing")return;
+ paused=true;
+ show("pausePanel");
+};
+$("resume").onclick=()=>{
+ paused=false;
+ hideScreens();
+};
+$("mapButton").onclick=()=>{
+ $("mapDescription").textContent=
+ "Mundo "+(level+1)+" de 5: "+levels[level].name+
+ ". Niveles desbloqueados: "+unlocked+
+ ". Monedas: "+coins+
+ ". Encuentra el brillo secreto de este mundo.";
+ show("mapPanel");
+};
+$("closeMap").onclick=()=>hideScreens();
+
+$("proposalButton").onclick=()=>show("proposal");
+
+$("yes").onclick=()=>{
+ $("endingMessage").textContent=
+ "¡Qué alegría! Espero que podamos construir algo bonito, con respeto, paciencia y mucha sinceridad. 💗";
+ show("ending");
+};
+$("think").onclick=()=>{
+ $("endingMessage").textContent=
+ "Gracias por tomarte el tiempo de pensarlo. No tienes que apresurarte: tu decisión merece tranquilidad y respeto. 💛";
+ show("ending");
+};
+$("restart").onclick=()=>location.reload();
+
+function bindControl(id,key){
+ const el=$(id);
+ el.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  keys[key]=true;
+  if(el.setPointerCapture){
+   try{el.setPointerCapture(e.pointerId)}catch(_){}
+  }
+ });
+ ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>{
+  el.addEventListener(ev,e=>{
+   e.preventDefault();
+   keys[key]=false;
+  });
+ });
+}
+bindControl("left","left");
+bindControl("right","right");
+bindControl("jump","jump");
+
+window.addEventListener("keydown",e=>{
+ if(["ArrowLeft","ArrowRight","ArrowUp"," ","a","d","w"].includes(e.key))e.preventDefault();
+ if(e.key==="ArrowLeft"||e.key==="a")keys.left=true;
+ if(e.key==="ArrowRight"||e.key==="d")keys.right=true;
+ if(e.key==="ArrowUp"||e.key===" "||e.key==="w")keys.jump=true;
+});
+window.addEventListener("keyup",e=>{
+ if(e.key==="ArrowLeft"||e.key==="a")keys.left=false;
+ if(e.key==="ArrowRight"||e.key==="d")keys.right=false;
+ if(e.key==="ArrowUp"||e.key===" "||e.key==="w")keys.jump=false;
+});
+
+function rect(x,y,w,h,color){
+ ctx.fillStyle=color;
+ ctx.fillRect(x-camera,y,w,h);
+}
+function circle(x,y,r,color){
+ ctx.fillStyle=color;
+ ctx.beginPath();
+ ctx.arc(x-camera,y,r,0,Math.PI*2);
+ ctx.fill();
+}
+function drawBackground(){
+ const g=ctx.createLinearGradient(0,0,0,H);
+ g.addColorStop(0,"#101432");
+ g.addColorStop(1,"#29203c");
+ ctx.fillStyle=g;
+ ctx.fillRect(0,0,W,H);
+ for(let i=0;i<100;i++){
+  const x=(i*137+frame*.12)%(W+20);
+  const y=(i*71)%380;
+  ctx.fillStyle="rgba(255,235,180,"+(.25+(i%4)*.15)+")";
+  ctx.fillRect(x,y,2,2);
+ }
+ ctx.fillStyle="#171c38";
+ ctx.beginPath();
+ ctx.moveTo(0,440);
+ for(let x=0;x<=W;x+=80){
+  ctx.lineTo(x,300+Math.sin(x*.018+level)*65);
+ }
+ ctx.lineTo(W,H);
+ ctx.lineTo(0,H);
+ ctx.fill();
+}
+function drawFireflies(amount=24){
+ for(let i=0;i<amount;i++){
+  const x=(i*79+Math.sin(frame*.025+i)*30+W)%W;
+  const y=70+(i*53)%390+Math.sin(frame*.04+i)*12;
+  ctx.fillStyle="rgba(255,227,123,.18)";
+  ctx.beginPath();
+  ctx.arc(x,y,7,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle="#ffe9a0";
+  ctx.fillRect(x-2,y-2,4,4);
+ }
+}
+function drawPlatforms(){
+ const data=levels[level];
+ data.platforms.forEach(p=>{
+  rect(p[0],p[1],p[2],H-p[1],"#252747");
+  rect(p[0],p[1],p[2],8,"#8a7194");
+  for(let x=p[0]+12;x<p[0]+p[2];x+=35){
+   rect(x,p[1]+15,3,3,"#b59a87");
+  }
+ });
+ data.hazards.forEach(h=>{
+  const x=h[0]-camera;
+  ctx.fillStyle="#e36c86";
+  ctx.beginPath();
+  ctx.moveTo(x,h[1]);
+  ctx.lineTo(x+22,h[1]-22);
+  ctx.lineTo(x+44,h[1]);
+  ctx.fill();
+ });
+}
+function drawCoins(){
+ levels[level].coins.forEach(c=>{
+  if(c.got)return;
+  const x=c[0]-camera;
+  const y=c[1]+Math.sin(frame*.08+c[0])*5;
+  ctx.fillStyle="#ffd66e";
+  ctx.beginPath();
+  ctx.arc(x,y,9,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle="#fff1b4";
+  ctx.fillRect(x-2,y-6,4,12);
+ });
+}
+function drawPlayer(){
+ const x=player.x-camera,y=player.y;
+ ctx.fillStyle="#08081788";
+ ctx.fillRect(x-3,y+player.h-2,36,5);
+ ctx.fillStyle="#24213c";
+ ctx.fillRect(x+4,y,23,12);
+ ctx.fillStyle="#f0c4a0";
+ ctx.fillRect(x+7,y+10,17,15);
+ ctx.fillStyle="#29233c";
+ ctx.fillRect(x+10,y+17,3,3);
+ ctx.fillRect(x+19,y+17,3,3);
+ ctx.fillStyle="#e8d9ef";
+ ctx.fillRect(x+5,y+26,23,12);
+ ctx.fillStyle="#34415e";
+ ctx.fillRect(x+7,y+37,8,6);
+ ctx.fillRect(x+19,y+37,8,6);
+ ctx.fillStyle="#ffe78a";
+ ctx.beginPath();
+ ctx.arc(x-13,y+15+Math.sin(frame*.1)*4,7,0,Math.PI*2);
+ ctx.fill();
+}
+function drawSecret(){
+ if(secretFound)return;
+ const x=levels[level].length-170-camera;
+ ctx.save();
+ ctx.shadowColor="#ffe18a";
+ ctx.shadowBlur=20;
+ ctx.fillStyle="#ffdc89";
+ ctx.beginPath();
+ ctx.arc(x,300,12,0,Math.PI*2);
+ ctx.fill();
+ ctx.restore();
+}
+function drawFinalScene(){
+ ctx.fillStyle="#20223d";
+ ctx.fillRect(0,430,W,110);
+ ctx.fillStyle="#563d49";
+ ctx.fillRect(450,175,55,270);
+ ctx.fillStyle="#704b70";
+ ctx.beginPath();
+ ctx.arc(480,170,145,0,Math.PI*2);
+ ctx.fill();
+ for(let i=0;i<65;i++){
+  const a=i*2.4,r=30+(i%9)*12;
+  ctx.fillStyle=i%2?"#b47b9e":"#d49ab2";
+  ctx.beginPath();
+  ctx.arc(480+Math.cos(a)*r,170+Math.sin(a)*r,9,0,Math.PI*2);
+  ctx.fill();
+ }
+ ctx.fillStyle="#f0c4a0";
+ ctx.fillRect(445,380,24,35);
+ ctx.fillStyle="#e9d8ed";
+ ctx.fillRect(440,410,32,25);
+ ctx.fillStyle="#e9b9a4";
+ ctx.fillRect(505,380,24,35);
+ ctx.fillStyle="#d9a4c2";
+ ctx.fillRect(500,410,32,25);
+ drawFireflies(150);
+ ctx.fillStyle="#ffe7b0";
+ ctx.textAlign="center";
+ ctx.font="28px Georgia";
+ ctx.fillText("Un pequeño universo para ti, Luz",480,60);
+ ctx.textAlign="left";
+}
+function draw(){
+ drawBackground();
+ if(state==="finalScene"){
+  drawFinalScene();
+  return;
+ }
+ drawFireflies();
+ drawPlatforms();
+ drawCoins();
+ drawSecret();
+ drawPlayer();
+ const exit=levels[level].length-70-camera;
+ ctx.fillStyle="#d8a8ff";
+ ctx.fillRect(exit,365,35,75);
+ ctx.fillStyle="#ffe7a2";
+ ctx.fillRect(exit+8,375,19,65);
+}
+function overlaps(a,b){
+ return a.x<b.x+b.w&&a.x+a.w>b.x&&
+        a.y<b.y+b.h&&a.y+a.h>b.y;
+}
+function update(){
+ if(state!=="playing"||paused)return;
+
+ const data=levels[level];
+ const oldY=player.y;
+ player.vx=0;
+ if(keys.left)player.vx=-4.4;
+ if(keys.right)player.vx=4.4;
+ player.x+=player.vx;
+ player.x=Math.max(0,Math.min(data.length-player.w,player.x));
+
+ player.vy+=.55;
+ if(keys.jump&&player.ground){
+  player.vy=-12;
+  player.ground=false;
+ }
+ player.y+=player.vy;
+ player.ground=false;
+
+ data.platforms.forEach(p=>{
+  if(player.x+player.w>p[0]&&player.x<p[0]+p[2]&&
+     oldY+player.h<=p[1]+5&&player.y+player.h>=p[1]&&
+     player.vy>=0){
+   player.y=p[1]-player.h;
+   player.vy=0;
+   player.ground=true;
+  }
+ });
+
+ data.hazards.forEach(h=>{
+  if(overlaps(player,{x:h[0],y:h[1]-18,w:44,h:20})){
+   player.x=Math.max(50,player.x-100);
+   player.y=330;
+   player.vy=0;
+  }
+ });
+
+ if(player.y>H){
+  player.x=Math.max(50,player.x-100);
+  player.y=330;
+  player.vy=0;
+ }
+
+ data.coins.forEach(c=>{
+  if(!c.got&&Math.abs(player.x-c[0])<25&&Math.abs(player.y-c[1])<35){
+   c.got=true;
+   coins++;
+   $("coinText").textContent="✦ "+coins;
+  }
+ });
+
+
+ if(!secretFound &&
+    Math.abs(player.x-(data.length-170))<30 &&
+    Math.abs(player.y-300)<55){
+  secretFound=true;
+  coins+=5;
+  $("coinText").textContent="✦ "+coins;
+ }
+
+ // La cámara sigue al personaje sin salir de los límites del mundo.
+ camera=Math.max(0,Math.min(data.length-W,player.x-W*.38));
+
+ // Llegada a la salida del nivel.
+ const exitX=data.length-70;
+ if(player.x+player.w>=exitX && player.ground){
+  if(level<levels.length-1){
+   unlocked=Math.max(unlocked,level+2);
+   prepareLevel(level+1);
+  }else{
+   state="finalScene";
+   setHUD(false);
+   hideScreens();
+   camera=0;
+   setTimeout(()=>{
+    if(state==="finalScene")show("letterPanel");
+   },1800);
+  }
+ }
+}
+
+// Bucle principal: mantiene la animación y actualiza el juego.
+function gameLoop(){
+ frame++;
+ if(state==="playing" && !paused) update();
+ draw();
+ requestAnimationFrame(gameLoop);
+}
+
+gameLoop();
+</script>
+</body>
+</html>
